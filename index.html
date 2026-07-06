@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>吹纸斗法 · 西游连环画 | Paper Sumo: Journey to the West</title>
+<style>
+  :root{
+    --ink:#2f2418; --paper:#efe3c2; --paper-old:#e6d5ae; --verm:#b53a26;
+    --indigo:#2b4a5e; --gold:#c99a3a; --wood:#a07a4e;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    background:
+      radial-gradient(1200px 700px at 50% 30%, #4c3826 0%, #33251668 60%, transparent 100%),
+      repeating-linear-gradient(90deg,#3a2b1c 0 90px,#33251a 90px 92px,#42311f 92px 180px),
+      #2d2114;
+    display:flex; align-items:center; justify-content:center;
+    font-family:"Kaiti SC","KaiTi","STKaiti","DFKai-SB","BiauKai",'Noto Serif SC',serif;
+    color:var(--ink); overflow:hidden;
+  }
+  #frame{
+    width:min(96vw, calc((100vh - 24px) * 1.36)); max-width:1040px;
+    background:var(--paper);
+    border:4px solid var(--ink); outline:2px solid var(--ink); outline-offset:5px;
+    box-shadow:0 18px 60px rgba(0,0,0,.55), inset 0 0 90px rgba(120,90,40,.25);
+    position:relative; padding:10px 12px 8px;
+  }
+  /* ---------- top bar ---------- */
+  #topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:2px 4px 8px; gap:8px; user-select:none;
+  }
+  .plate{
+    display:flex; align-items:center; gap:8px; min-width:190px;
+    border:2px solid var(--ink); padding:3px 10px; background:var(--paper-old);
+    box-shadow:2px 3px 0 rgba(47,36,24,.35); transition:box-shadow .2s, transform .2s;
+  }
+  .plate.right{flex-direction:row-reverse;}
+  .plate .seal{
+    width:26px;height:26px;display:grid;place-items:center;color:#f6ecd6;
+    font-size:16px;font-weight:bold; border-radius:4px;
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.25);
+  }
+  .plate.p0 .seal{background:var(--verm);} .plate.p1 .seal{background:var(--indigo);}
+  .plate .pname{font-size:17px;letter-spacing:1px;}
+  .plate .wname{font-size:12px;opacity:.7;}
+  .plate.active{ transform:translateY(-2px); box-shadow:0 0 0 2px var(--verm), 3px 4px 0 rgba(47,36,24,.4);}
+  .plate.p1.active{box-shadow:0 0 0 2px var(--indigo), 3px 4px 0 rgba(47,36,24,.4);}
+  .hpwrap{width:118px;height:8px;border:1.5px solid var(--ink);background:rgba(47,36,24,.14);margin-top:3px;}
+  .hpfill{height:100%;width:100%;background:var(--verm);transition:width .35s ease;}
+  .plate.p1 .hpfill{background:var(--indigo);}
+  .plate.right .hpwrap{margin-left:auto;}
+  #titleBox{text-align:center; line-height:1.05;}
+  #titleBox h1{font-size:24px; letter-spacing:6px; font-weight:900;}
+  #titleBox .rnd{font-size:13px; letter-spacing:3px; opacity:.75;}
+  /* ---------- canvas ---------- */
+  #canvasWrap{position:relative; border:3px solid var(--ink); background:var(--paper); touch-action:none;}
+  canvas#game{display:block; width:100%; height:auto; touch-action:none; cursor:crosshair;}
+  #halftone{
+    position:absolute; inset:0; pointer-events:none; z-index:3; opacity:.5;
+    background-image:radial-gradient(rgba(74,52,28,.28) 1px, transparent 1.45px);
+    background-size:5px 5px; mix-blend-mode:multiply;
+  }
+  #frame::after{ /* aged paper stains over everything, purely decorative */
+    content:""; position:absolute; inset:0; pointer-events:none; z-index:9;
+    background:
+      radial-gradient(180px 120px at 8% 12%, rgba(150,110,50,.14), transparent 70%),
+      radial-gradient(240px 160px at 92% 88%, rgba(140,100,40,.16), transparent 70%),
+      radial-gradient(120px 90px at 80% 6%, rgba(150,110,50,.10), transparent 70%);
+  }
+  /* ---------- caption bar ---------- */
+  #captionBar{
+    display:flex; align-items:center; gap:12px; margin-top:8px;
+    border:2px solid var(--ink); background:#f4ead0;
+    padding:6px 12px; min-height:52px;
+  }
+  #caption{flex:1; font-size:16.5px; letter-spacing:1.5px; line-height:1.35;}
+  #caption b{color:var(--verm);}
+  #meterBox{display:flex; flex-direction:column; align-items:flex-end; gap:2px;}
+  #hint{font-size:11.5px; opacity:.7; letter-spacing:1px; white-space:nowrap;}
+  canvas#meter{border:1.5px solid var(--ink); background:var(--paper-old);}
+  /* ---------- overlay screens ---------- */
+  #overlay{position:absolute; inset:0; z-index:5; display:none; align-items:center; justify-content:center;
+    background:rgba(46,34,20,.42); backdrop-filter:blur(1px);}
+  #overlay.show{display:flex;}
+  .screen{
+    display:none; flex-direction:column; align-items:center; gap:14px;
+    background:var(--paper); border:3px solid var(--ink); outline:2px solid var(--ink); outline-offset:4px;
+    padding:26px 34px; max-width:92%; box-shadow:0 14px 40px rgba(0,0,0,.5);
+    text-align:center; position:relative;
+  }
+  .screen.show{display:flex;}
+  .screen h2{font-size:34px; letter-spacing:10px; font-weight:900;}
+  .screen h3{font-size:22px; letter-spacing:6px;}
+  .screen .sub{font-size:13px; letter-spacing:2px; opacity:.75; margin-top:-8px;}
+  .btnrow{display:flex; gap:14px; flex-wrap:wrap; justify-content:center;}
+  button.stamp{
+    font-family:inherit; font-size:17px; letter-spacing:3px; cursor:pointer;
+    background:var(--paper-old); color:var(--ink);
+    border:2px solid var(--ink); padding:9px 22px;
+    box-shadow:3px 3px 0 rgba(47,36,24,.45); transition:transform .08s, box-shadow .08s;
+  }
+  button.stamp:hover{background:#f2e6c4;}
+  button.stamp:active{transform:translate(2px,2px); box-shadow:1px 1px 0 rgba(47,36,24,.45);}
+  button.stamp.red{background:var(--verm); color:#f6ecd6; border-color:#7c2416;}
+  button.stamp:focus-visible{outline:3px solid var(--verm); outline-offset:2px;}
+  .cardgrid{display:flex; gap:14px; flex-wrap:wrap; justify-content:center;}
+  .card{
+    width:132px; cursor:pointer; background:#f4ead0; border:2px solid var(--ink);
+    box-shadow:3px 3px 0 rgba(47,36,24,.4); padding:6px 6px 8px; transition:transform .1s;
+  }
+  .card:hover{transform:translateY(-4px);}
+  .card canvas{width:100%; display:block; background:var(--paper); border:1.5px solid rgba(47,36,24,.35);}
+  .card .cn{font-size:16px; letter-spacing:2px; margin-top:5px;}
+  .card .en{font-size:10px; opacity:.65; letter-spacing:.5px;}
+  .card .wp{font-size:11px; color:var(--verm); letter-spacing:1px;}
+  #micStatus{font-size:14px; letter-spacing:1px; min-height:22px;}
+  canvas#micTest{border:1.5px solid var(--ink); background:var(--paper-old);}
+  .kicker{
+    position:absolute; top:-16px; left:-16px; background:var(--verm); color:#f6ecd6;
+    font-size:13px; letter-spacing:3px; padding:4px 12px; border:2px solid #7c2416;
+    box-shadow:2px 2px 0 rgba(0,0,0,.35); transform:rotate(-4deg);
+  }
+  #goReason{font-size:16px; letter-spacing:2px; max-width:420px; line-height:1.5;}
+  @media (max-width:700px){
+    .plate{min-width:0;} .plate .wname{display:none;} #titleBox h1{font-size:18px;letter-spacing:3px;}
+    .screen h2{font-size:26px;letter-spacing:6px;} #caption{font-size:13.5px;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .card, .plate, button.stamp{transition:none;}
+  }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div id="topbar">
+    <div class="plate p0" id="plate0"><span class="seal">红</span><span><span class="pname" id="pname0">—</span><br><span class="wname" id="wname0"></span><div class="hpwrap"><div class="hpfill" id="hp0"></div></div></span></div>
+    <div id="titleBox"><h1>吹纸斗法</h1><div class="rnd" id="roundLabel">西游连环画 · 纸人相扑</div></div>
+    <div class="plate p1 right" id="plate1"><span class="seal">青</span><span style="text-align:right"><span class="pname" id="pname1">—</span><br><span class="wname" id="wname1"></span><div class="hpwrap"><div class="hpfill" id="hp1"></div></div></span></div>
+  </div>
+
+  <div id="canvasWrap">
+    <canvas id="game" width="960" height="560"></canvas>
+    <div id="halftone"></div>
+    <div id="overlay" class="show">
+
+      <div class="screen show" id="scrMenu">
+        <h2>吹纸斗法</h2>
+        <div class="sub">—— 西游连环画 · 桌上纸人相扑 ——<br>Paper Sumo · Journey to the West Lianhuanhua</div>
+        <div class="btnrow">
+          <button class="stamp red" id="btnVsAI">单人斗妖 · vs AI</button>
+          <button class="stamp" id="btnVs2P">双人对战 · 2 Players</button>
+        </div>
+        <div class="sub">以口吹纸人，兵刃相击可耗敌血槽（各家兵器伤害不同）；<br>血槽耗尽或坠落桌沿者败。<br>Blow your paper fighter — weapon hits drain the foe's HP bar; win by depleting HP or a ring out.</div>
+      </div>
+
+      <div class="screen" id="scrSelect">
+        <h3 id="selTitle">红方 · 请选将</h3>
+        <div class="cardgrid" id="cardGrid"></div>
+      </div>
+
+      <div class="screen" id="scrMic">
+        <h3>祭出仙风 · Microphone</h3>
+        <div class="sub">对麦克风吹气，纸人便乘风而行。<br>Blow into your microphone to launch your fighter.</div>
+        <div id="micStatus">如无麦克风，可用空格蓄力或按住拖拽。</div>
+        <canvas id="micTest" width="240" height="18"></canvas>
+        <div class="btnrow">
+          <button class="stamp red" id="btnMicOn">开启麦克风</button>
+          <button class="stamp" id="btnMicSkip">不用麦克风</button>
+        </div>
+        <div class="btnrow"><button class="stamp" id="btnFight" style="display:none">开战！</button></div>
+      </div>
+
+      <div class="screen" id="scrOver">
+        <span class="kicker" id="goKicker">本回终</span>
+        <h2 id="goTitle">—</h2>
+        <div id="goReason">—</div>
+        <div class="btnrow">
+          <button class="stamp red" id="btnAgain">再战一局</button>
+          <button class="stamp" id="btnReselect">重新选将</button>
+          <button class="stamp" id="btnMenu">回目录</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="captionBar">
+    <div id="caption">却说灵山脚下有一方书桌，纸人列阵，只待仙风一口，便见分晓……</div>
+    <div id="meterBox">
+      <canvas id="meter" width="180" height="16"></canvas>
+      <span id="hint">选择对局方式</span>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+<script>
+//JS-START
+'use strict';
+/* =========================================================
+   吹纸斗法 · Paper Sumo — Journey to the West Lianhuanhua
+   Vanilla JS + Matter.js  (single file, mic-blow powered)
+   ========================================================= */
+const { Engine, Bodies, Body, Composite, Events } = Matter;
+
+const W = 960, H = 560;
+const TABLE = { x: 128, y: 74, w: 704, h: 414 };          // desk top (play area)
+const INK = '#2f2418', PAPER = '#efe3c2', VERM = '#b53a26',
+      GOLD = '#c99a3a', INDIGO = '#2b4a5e';
+
+const cv  = document.getElementById('game'),  ctx = cv.getContext('2d');
+const mcv = document.getElementById('meter'), mctx = mcv.getContext('2d');
+const tcv = document.getElementById('micTest'), tctx = tcv.getContext('2d');
+
+/* ---------------- small helpers ---------------- */
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp  = (a,b,t)=>a+(b-a)*t;
+const rand  = (a,b)=>a+Math.random()*(b-a);
+const TAU = Math.PI*2;
+function el(id){ return document.getElementById(id); }
+
+/* rough (hand-cut) ellipse path — adds to current path */
+function rEll(c,x,y,rx,ry,seed){
+  const n=16;
+  for(let i=0;i<=n;i++){
+    const a=i/n*TAU;
+    const j=1+0.075*Math.sin(seed*7.3+i*2.7)+0.045*Math.sin(seed*3.1+i*5.3);
+    const px=x+Math.cos(a)*rx*j, py=y+Math.sin(a)*ry*j;
+    i?c.lineTo(px,py):c.moveTo(px,py);
+  }
+  c.closePath();
+}
+/* rough rectangle (rod / shaft) path */
+function rRect(c,x,y,w,h,seed){
+  const j=(i)=>0.9*Math.sin(seed*5+i*3.7);
+  c.moveTo(x+j(0),      y+j(1));
+  c.lineTo(x+w+j(2),    y+j(3));
+  c.lineTo(x+w+j(4),    y+h+j(5));
+  c.lineTo(x+j(6),      y+h+j(7));
+  c.closePath();
+}
+let SHADOW=false;
+function fs(c,fill,lw){         // fill + ink stroke (or flat shadow)
+  if(SHADOW){ c.fillStyle='rgba(38,26,12,.30)'; c.fill(); return; }
+  c.fillStyle=fill; c.fill();
+  c.strokeStyle=INK; c.lineWidth=lw||2.1; c.lineJoin='round'; c.stroke();
+}
+function ink(c,lw){ c.strokeStyle=INK; c.lineWidth=lw||1.5; c.lineCap='round'; c.stroke(); }
+
+/* =========================================================
+   CHARACTER ROSTER — each doll is drawn lying along +x
+   (paper cutout seen from above; +x = facing / weapon side)
+   ========================================================= */
+function drawWukong(c){
+  // 如意金箍棒 — rod with gold hoops
+  c.beginPath(); rRect(c,20,-3.6,46,7.2,1); fs(c,'#8a4526');
+  if(!SHADOW){
+    c.fillStyle=GOLD;
+    c.fillRect(20,-4.4,7,8.8); c.fillRect(59,-4.4,7,8.8);
+    c.strokeStyle=INK; c.lineWidth=1.4;
+    c.strokeRect(20,-4.4,7,8.8); c.strokeRect(59,-4.4,7,8.8);
+  }
+  // legs (kicking back)
+  c.beginPath(); rEll(c,-26,-8,10,6,2); fs(c,'#c8b070');
+  c.beginPath(); rEll(c,-27, 8,10,6,3); fs(c,'#c8b070');
+  // tiger-skin skirt
+  c.beginPath(); rEll(c,-14,0,11,11,4); fs(c,'#d8a94a');
+  if(!SHADOW){ c.beginPath();
+    for(let i=-1;i<=1;i++){ c.moveTo(-20,i*6-2); c.quadraticCurveTo(-13,i*6+2,-6,i*6-1); }
+    ink(c,1.6);
+  }
+  // torso — yellow shirt
+  c.beginPath(); rEll(c,-1,0,13.5,12.5,5); fs(c,'#dcc06a');
+  if(!SHADOW){ // red sash
+    c.beginPath(); c.moveTo(-9,-9); c.quadraticCurveTo(0,0,-7,10);
+    c.strokeStyle=VERM; c.lineWidth=3.4; c.stroke();
+  }
+  // arms gripping the rod
+  c.beginPath(); rEll(c,11,-8,6.5,4.5,6); fs(c,'#dcc06a');
+  c.beginPath(); rEll(c,13, 8,6.5,4.5,7); fs(c,'#dcc06a');
+  // head
+  c.beginPath(); rEll(c,17,0,9.5,9,8); fs(c,PAPER);
+  if(SHADOW) return;
+  // monkey face: peach outline, ears, golden fillet, eyes, grin
+  c.beginPath(); c.moveTo(12,-5); c.quadraticCurveTo(20,-9,23,-2);
+  c.quadraticCurveTo(25,4,18,6.5); c.quadraticCurveTo(13,5,12,-5); ink(c,1.3);
+  c.beginPath(); rEll(c,11.5,-8.5,3,3,9); fs(c,PAPER,1.4);
+  c.beginPath(); rEll(c,11.5, 8.5,3,3,10); fs(c,PAPER,1.4);
+  c.beginPath(); c.arc(17,0,9.8,-2.5,-0.7); c.strokeStyle=GOLD; c.lineWidth=3; c.stroke();
+  c.beginPath(); c.arc(17,0,9.8,-2.5,-0.7); ink(c,0.9);
+  c.fillStyle=INK; c.beginPath(); c.arc(19,-3,1.4,0,TAU); c.arc(19,3,1.4,0,TAU); c.fill();
+  c.beginPath(); c.moveTo(22.5,-2); c.quadraticCurveTo(24.5,0,22.5,2); ink(c,1.2);
+  c.fillStyle=VERM; c.globalAlpha=.5;
+  c.beginPath(); c.arc(15,-5,1.8,0,TAU); c.arc(15,5,1.8,0,TAU); c.fill(); c.globalAlpha=1;
+}
+
+function drawTieshan(c){
+  // fan handle
+  c.beginPath(); rRect(c,18,-2.4,18,4.8,11); fs(c,'#8a5a30');
+  // 芭蕉扇 — banana-leaf fan
+  c.beginPath(); rEll(c,48,0,15.5,13,12); fs(c,'#a9b878');
+  if(!SHADOW){
+    c.beginPath();
+    for(let i=-2;i<=2;i++){ c.moveTo(35,0); c.quadraticCurveTo(46,i*5.5,62,i*6); }
+    ink(c,1.2);
+  }
+  // flowing robe
+  c.beginPath(); rEll(c,-16,0,17,13,13); fs(c,'#5b7f80');
+  c.beginPath(); rEll(c,-2,0,12.5,11.5,14); fs(c,'#6f9494');
+  if(!SHADOW){ // robe folds + gold trim
+    c.beginPath(); c.moveTo(-28,-4); c.quadraticCurveTo(-18,0,-27,6); ink(c,1.3);
+    c.beginPath(); c.moveTo(-6,-10); c.quadraticCurveTo(2,0,-5,10);
+    c.strokeStyle=GOLD; c.lineWidth=2.2; c.stroke();
+  }
+  // sleeves / hands
+  c.beginPath(); rEll(c,9,-7.5,6.5,5,15); fs(c,'#6f9494');
+  c.beginPath(); rEll(c,10, 7.5,6.5,5,16); fs(c,'#6f9494');
+  // head
+  c.beginPath(); rEll(c,16,0,8.5,8.2,17); fs(c,PAPER);
+  // hair buns behind head
+  c.beginPath(); rEll(c,9.5,-7,4.2,4.2,18); fs(c,'#33261a',1.6);
+  c.beginPath(); rEll(c,9.5, 7,4.2,4.2,19); fs(c,'#33261a',1.6);
+  if(SHADOW) return;
+  // golden hairpin
+  c.beginPath(); c.moveTo(7,-10); c.lineTo(2,-14);
+  c.strokeStyle=GOLD; c.lineWidth=2.4; c.stroke();
+  c.fillStyle=GOLD; c.beginPath(); c.arc(2,-14,2,0,TAU); c.fill();
+  c.strokeStyle=INK; c.lineWidth=.9; c.stroke();
+  // hairline, willow brows, phoenix eyes, red lips
+  c.beginPath(); c.moveTo(10,-6); c.quadraticCurveTo(13,-1,10,6); ink(c,1.6);
+  c.fillStyle=INK;
+  c.beginPath(); c.arc(18.5,-3,1.2,0,TAU); c.arc(18.5,3,1.2,0,TAU); c.fill();
+  c.beginPath(); c.moveTo(16,-5.5); c.quadraticCurveTo(19,-6.5,21,-5); ink(c,1);
+  c.beginPath(); c.moveTo(16, 5.5); c.quadraticCurveTo(19, 6.5,21, 5); ink(c,1);
+  c.fillStyle=VERM; c.beginPath(); c.arc(22.5,0,1.6,0,TAU); c.fill();
+}
+
+function drawErlang(c){
+  // 三尖两刃枪 shaft
+  c.beginPath(); rRect(c,20,-2.6,42,5.2,21); fs(c,'#7c4a2a');
+  // trident head
+  if(!SHADOW){ c.fillStyle='#c4c8ca'; }
+  c.beginPath();
+  c.moveTo(60,-8); c.lineTo(74,-6); c.lineTo(63,-2.5);
+  c.lineTo(78,0); c.lineTo(63,2.5); c.lineTo(74,6); c.lineTo(60,8); c.closePath();
+  fs(c,'#c4c8ca',1.7);
+  // war cape (red)
+  c.beginPath(); rEll(c,-20,0,15,12,22); fs(c,'#a24632');
+  // armored torso
+  c.beginPath(); rEll(c,-2,0,13.5,12.5,23); fs(c,'#c8b070');
+  if(!SHADOW){
+    c.beginPath();
+    for(let i=-1;i<=1;i++){ c.moveTo(-12,i*6); c.lineTo(9,i*6); }
+    for(let i=-1;i<=1;i++){ c.moveTo(i*6-2,-10); c.lineTo(i*6-2,10); }
+    ink(c,1);
+    c.beginPath(); rEll(c,-2,0,5,5,24); c.strokeStyle=GOLD; c.lineWidth=2.4; c.stroke();
+  }
+  // pauldron arms
+  c.beginPath(); rEll(c,10,-8,6.5,5,25); fs(c,'#c8b070');
+  c.beginPath(); rEll(c,12, 8,6.5,5,26); fs(c,'#c8b070');
+  // head + helmet
+  c.beginPath(); rEll(c,17,0,9,8.6,27); fs(c,PAPER);
+  c.beginPath(); c.arc(15,0,9.6,Math.PI*0.62,Math.PI*1.38); fs(c,GOLD,1.6);
+  if(SHADOW) return;
+  // plume
+  c.beginPath(); c.moveTo(8,0); c.quadraticCurveTo(0,-3,-3,2);
+  c.strokeStyle=VERM; c.lineWidth=3; c.stroke();
+  // two eyes + vertical third eye 天眼
+  c.fillStyle=INK;
+  c.beginPath(); c.arc(19.5,-3.4,1.3,0,TAU); c.arc(19.5,3.4,1.3,0,TAU); c.fill();
+  c.beginPath(); rEll(c,16.5,0,1.5,2.8,28); fs(c,PAPER,1.1);
+  c.fillStyle=VERM; c.beginPath(); c.arc(16.5,0,0.9,0,TAU); c.fill();
+  c.beginPath(); c.moveTo(23,-1.5); c.lineTo(23,1.5); ink(c,1.1);
+}
+
+function drawNiumo(c){
+  // 混铁棍 — heavy studded mace
+  c.beginPath(); rRect(c,18,-3,26,6,31); fs(c,'#5a4633');
+  c.beginPath(); rEll(c,52,0,11,9.5,32); fs(c,'#4c3a2a');
+  if(!SHADOW){
+    c.fillStyle=GOLD;
+    [[46,-6],[52,-9],[58,-5],[46,6],[52,9],[58,5],[61,0]].forEach(p=>{
+      c.beginPath(); c.arc(p[0],p[1],1.7,0,TAU); c.fill();
+    });
+  }
+  // massive haunches
+  c.beginPath(); rEll(c,-24,-9,11,7.5,33); fs(c,'#6b4a33');
+  c.beginPath(); rEll(c,-25, 9,11,7.5,34); fs(c,'#6b4a33');
+  // barrel torso
+  c.beginPath(); rEll(c,-4,0,17,15.5,35); fs(c,'#7a563c');
+  if(!SHADOW){ // chest plate + fur strokes
+    c.beginPath(); rEll(c,-4,0,9,8,36); fs(c,'#5a4028',1.6);
+    c.beginPath();
+    for(let i=0;i<5;i++){ const a=-1.4+i*0.7; c.moveTo(-4+Math.cos(a)*15,Math.sin(a)*14);
+      c.lineTo(-4+Math.cos(a)*19,Math.sin(a)*17.5); }
+    ink(c,1.2);
+  }
+  // fists
+  c.beginPath(); rEll(c,10,-10,7,5.5,37); fs(c,'#7a563c');
+  c.beginPath(); rEll(c,12, 10,7,5.5,38); fs(c,'#7a563c');
+  // bull head
+  c.beginPath(); rEll(c,18,0,10,9.5,39); fs(c,'#8a6444');
+  // horns
+  c.beginPath(); c.moveTo(14,-8); c.quadraticCurveTo(16,-18,26,-16);
+  c.quadraticCurveTo(19,-14,19,-7.5); c.closePath(); fs(c,PAPER,1.6);
+  c.beginPath(); c.moveTo(14,8); c.quadraticCurveTo(16,18,26,16);
+  c.quadraticCurveTo(19,14,19,7.5); c.closePath(); fs(c,PAPER,1.6);
+  if(SHADOW) return;
+  // glaring eyes, muzzle, nose ring
+  c.fillStyle=PAPER;
+  c.beginPath(); c.arc(20,-3.6,2.2,0,TAU); c.arc(20,3.6,2.2,0,TAU); c.fill();
+  c.strokeStyle=INK; c.lineWidth=1; c.stroke();
+  c.fillStyle=VERM;
+  c.beginPath(); c.arc(20.6,-3.6,1.1,0,TAU); c.arc(20.6,3.6,1.1,0,TAU); c.fill();
+  c.beginPath(); rEll(c,25,0,3.4,4.2,40); fs(c,'#6b4a33',1.2);
+  c.beginPath(); c.arc(28.5,0,2.6,0,TAU);
+  c.strokeStyle=GOLD; c.lineWidth=2; c.stroke();
+  c.strokeStyle=INK; c.lineWidth=.8; c.stroke();
+}
+
+/* hp: 血槽上限 · dmg: 兵刃每击伤害 · kb: 命中后击退力度 */
+const ROSTER = {
+  wukong:  { name:'孙悟空',   en:'Sun Wukong',        weapon:'如意金箍棒', bodyR:25, wLen:56, wR:9,  massMul:0.90, hp:10, dmg:3, kb:6.5, draw:drawWukong },
+  tieshan: { name:'铁扇公主', en:'Princess Iron Fan', weapon:'芭蕉扇',     bodyR:24, wLen:48, wR:14, massMul:0.82, hp:10, dmg:2, kb:5.5, draw:drawTieshan },
+  erlang:  { name:'二郎神',   en:'Erlang Shen',       weapon:'三尖两刃枪', bodyR:25, wLen:66, wR:8,  massMul:1.00, hp:10, dmg:3, kb:6.5, draw:drawErlang },
+  niumo:   { name:'牛魔王',   en:'Bull Demon King',   weapon:'混铁棍',     bodyR:29, wLen:46, wR:11, massMul:1.40, hp:10, dmg:4, kb:10,  draw:drawNiumo },
+};
+//JS-MID1
+/* =========================================================
+   BACKGROUND — aged page + wooden desk (pre-rendered)
+   ========================================================= */
+const bg = document.createElement('canvas'); bg.width=W; bg.height=H;
+(function paintBG(){
+  const c = bg.getContext('2d');
+  // aged rice paper page
+  c.fillStyle=PAPER; c.fillRect(0,0,W,H);
+  for(let i=0;i<2600;i++){ // paper grain
+    c.fillStyle=`rgba(${120+Math.random()*60|0},${90+Math.random()*50|0},40,${Math.random()*0.05})`;
+    c.fillRect(Math.random()*W, Math.random()*H, rand(1,2.6), rand(1,2.2));
+  }
+  for(let i=0;i<70;i++){ // paper fibers
+    c.strokeStyle='rgba(130,100,50,.08)'; c.lineWidth=1;
+    const x=Math.random()*W,y=Math.random()*H;
+    c.beginPath(); c.moveTo(x,y); c.quadraticCurveTo(x+rand(-25,25),y+rand(-12,12),x+rand(-50,50),y+rand(-22,22)); c.stroke();
+  }
+  // desk drop shadow, then wooden desk top
+  c.fillStyle='rgba(40,26,10,.35)';
+  c.fillRect(TABLE.x+9, TABLE.y+12, TABLE.w, TABLE.h);
+  const g=c.createLinearGradient(0,TABLE.y,0,TABLE.y+TABLE.h);
+  g.addColorStop(0,'#b28a5c'); g.addColorStop(.5,'#a67e50'); g.addColorStop(1,'#96703f');
+  c.fillStyle=g; c.fillRect(TABLE.x,TABLE.y,TABLE.w,TABLE.h);
+  // planks + grain
+  const plankH = TABLE.h/5;
+  for(let p=0;p<5;p++){
+    const py=TABLE.y+p*plankH;
+    c.strokeStyle='rgba(70,45,20,.5)'; c.lineWidth=2;
+    if(p>0){ c.beginPath(); c.moveTo(TABLE.x,py); c.lineTo(TABLE.x+TABLE.w,py); c.stroke(); }
+    for(let i=0;i<7;i++){
+      const gy=py+rand(8,plankH-8), amp=rand(2,7);
+      c.strokeStyle=`rgba(90,58,25,${rand(.12,.3)})`; c.lineWidth=rand(1,2);
+      c.beginPath(); c.moveTo(TABLE.x+8,gy);
+      for(let x=TABLE.x+8;x<TABLE.x+TABLE.w-8;x+=46)
+        c.quadraticCurveTo(x+23,gy+Math.sin(x*.05+p)*amp,x+46,gy);
+      c.stroke();
+    }
+    // occasional knot
+    if(Math.random()<.8){
+      const kx=TABLE.x+rand(60,TABLE.w-60), ky=py+plankH/2;
+      c.strokeStyle='rgba(80,50,22,.45)';
+      for(let r=2;r<9;r+=2.4){ c.beginPath(); c.ellipse(kx,ky,r*1.5,r,0,0,TAU); c.stroke(); }
+    }
+  }
+  // ink border of desk (hand-drawn double line)
+  c.strokeStyle=INK; c.lineWidth=3.4;
+  c.strokeRect(TABLE.x,TABLE.y,TABLE.w,TABLE.h);
+  c.lineWidth=1.3;
+  c.strokeRect(TABLE.x+6,TABLE.y+6,TABLE.w-12,TABLE.h-12);
+  // corner nails
+  c.fillStyle='#4c3a26';
+  [[14,14],[TABLE.w-14,14],[14,TABLE.h-14],[TABLE.w-14,TABLE.h-14]].forEach(p=>{
+    c.beginPath(); c.arc(TABLE.x+p[0],TABLE.y+p[1],3.4,0,TAU); c.fill();
+    c.strokeStyle=INK; c.lineWidth=1; c.stroke();
+  });
+  // page corner ornaments (lianhuanhua flourish)
+  c.strokeStyle='rgba(47,36,24,.55)'; c.lineWidth=2;
+  const corner=(x,y,sx,sy)=>{ c.beginPath();
+    c.moveTo(x+18*sx,y); c.lineTo(x,y); c.lineTo(x,y+18*sy);
+    c.moveTo(x+26*sx,y+6*sy); c.lineTo(x+6*sx,y+6*sy); c.lineTo(x+6*sx,y+26*sy); c.stroke(); };
+  corner(10,10,1,1); corner(W-10,10,-1,1); corner(10,H-10,1,-1); corner(W-10,H-10,-1,-1);
+})();
+
+/* =========================================================
+   PHYSICS + GAME STATE
+   ========================================================= */
+const engine = Engine.create();
+engine.gravity.x=0; engine.gravity.y=0;
+
+const S = {
+  screen:'menu', mode:null, picks:[null,null],
+  phase:'idle',       // aim | charge | resolve | ko | fallout | over
+  turn:0, round:1, blowNo:0,
+  aim:{x:W/2,y:H/2}, chargeT0:0, chargePower:0, chargeSrc:null,
+  resolveT0:0, aimT0:0, winner:-1, reason:'',
+  koT0:0, koPt:null, aiTimer:null,
+};
+let fighters=[null,null];
+const gusts=[], splashes=[];
+
+function isAI(i){ return S.mode==='ai' && i===1; }
+function cur(){ return fighters[S.turn]; }
+function foe(){ return fighters[1-S.turn]; }
+
+function makeFighter(i, chId, x, y, angle){
+  const ch = ROSTER[chId];
+  const bodyPart = Bodies.circle(x, y, ch.bodyR, { label:`f${i}-body` });
+  const weapPart = Bodies.circle(x+ch.wLen, y, ch.wR, { label:`f${i}-weapon` });
+  const comp = Body.create({
+    parts:[bodyPart,weapPart],
+    frictionAir:0.048, restitution:0.55, friction:0.02,
+  });
+  Body.setMass(comp, 3.2*ch.massMul);
+  Body.setAngle(comp, angle);
+  return { i, chId, ch, comp, bodyPart, weapPart, fall:null,
+           hp:ch.hp, lastHit:0, seal: i===0?VERM:INDIGO };
+}
+
+function updateHpUI(){
+  for(const i of [0,1]){
+    const f=fighters[i]; if(!f) continue;
+    el('hp'+i).style.width = (100*f.hp/f.ch.hp)+'%';
+  }
+}
+
+function startMatch(){
+  // wipe world
+  Composite.clear(engine.world, false);
+  gusts.length=0; splashes.length=0;
+  if(S.aiTimer){ clearTimeout(S.aiTimer); S.aiTimer=null; }
+  const cy = TABLE.y+TABLE.h/2;
+  fighters[0]=makeFighter(0,S.picks[0], TABLE.x+150, cy, 0);
+  fighters[1]=makeFighter(1,S.picks[1], TABLE.x+TABLE.w-150, cy, Math.PI);
+  Composite.add(engine.world,[fighters[0].comp,fighters[1].comp]);
+  S.round=1; S.blowNo=0; S.turn=Math.random()<.5?0:1; S.winner=-1;
+  for(const i of [0,1]){
+    el('pname'+i).textContent=fighters[i].ch.name;
+    el('wname'+i).textContent=fighters[i].ch.weapon+' · '+fighters[i].ch.en;
+  }
+  updateHpUI();
+  hideOverlay();
+  beginTurn(true);
+}
+
+function beginTurn(first){
+  S.phase='aim'; S.aimT0=performance.now(); S.chargePower=0; S.chargeSrc=null;
+  if(!first){ if(S.turn===0) S.round++; }
+  el('roundLabel').textContent=`桌上斗法 · 第${cnNum(S.round)}回`;
+  el('plate0').classList.toggle('active',S.turn===0);
+  el('plate1').classList.toggle('active',S.turn===1);
+  const f=cur();
+  S.aim={ x:foe().bodyPart.position.x, y:foe().bodyPart.position.y };
+  if(isAI(S.turn)){
+    caption(`妖风欲起——<b>${f.ch.name}</b>暗中运气，蓄势待发……`);
+    hint('妖风将起……');
+    S.aiTimer=setTimeout(aiBlow, rand(900,1700));
+  }else{
+    const how = mic.ready ? '对准方向，向麦克风<b>吹气</b>！' : '按住<b>空格</b>或按住鼠标蓄力，松手即吹！';
+    caption(`轮到<b>${f.ch.name}</b>——${how}`);
+    hint(mic.ready?'吹气！（也可按住空格/拖拽蓄力）':'按住空格或鼠标蓄力，松开吹出');
+  }
+}
+
+const cnDigits='一二三四五六七八九十';
+function cnNum(n){ if(n<=10) return cnDigits[n-1];
+  if(n<20) return '十'+cnDigits[n-11];
+  return Math.floor(n/10)===0? ''+n : cnDigits[Math.floor(n/10)-1]+'十'+(n%10?cnDigits[n%10-1]:''); }
+
+function caption(html){ el('caption').innerHTML=html; }
+function hint(t){ el('hint').textContent=t; }
+
+/* ---------------- blowing ---------------- */
+const BLOW_WORDS=['呼——','噗——','呼呼——','嘶——呼！'];
+function blow(angle, power){
+  if(S.phase!=='aim' && S.phase!=='charge') return;
+  power=clamp(power,0.15,1);
+  const f=cur(), speed=(6.5+power*15.5)/Math.sqrt(f.ch.massMul);
+  const jitter=rand(-0.06,0.06);
+  Body.setAngle(f.comp, angle+jitter);
+  Body.setVelocity(f.comp,{x:Math.cos(angle+jitter)*speed, y:Math.sin(angle+jitter)*speed});
+  Body.setAngularVelocity(f.comp, rand(-0.16,0.16)*power);
+  spawnGust(f.bodyPart.position.x-Math.cos(angle)*34, f.bodyPart.position.y-Math.sin(angle)*34, angle, power);
+  sfxWhoosh(power);
+  S.blowNo++;
+  const adj = power>0.8?'一口罡风':power>0.5?'一口仙气':'一缕清风';
+  caption(`${BLOW_WORDS[S.blowNo%BLOW_WORDS.length]}<b>${f.ch.name}</b>借${adj}，乘势而去！`);
+  S.phase='resolve'; S.resolveT0=performance.now();
+  hint('……');
+}
+
+function aiBlow(){
+  S.aiTimer=null;
+  if(S.phase!=='aim' || S.winner>=0) return;
+  const a=cur().bodyPart.position, p=foe().bodyPart.position;
+  const dx=p.x-a.x, dy=p.y-a.y, dist=Math.hypot(dx,dy);
+  let ang=Math.atan2(dy,dx)+rand(-0.11,0.11);
+  let pow;
+  const reach=cur().ch.wLen+cur().ch.wR+foe().ch.bodyR;
+  if(dist < reach+26) pow=rand(0.25,0.45);          // gentle killing poke
+  else pow=clamp(dist/460+rand(-0.08,0.22), 0.45, 1);
+  blow(ang,pow);
+}
+
+/* ---------------- win / lose ---------------- */
+function winBy(i, reason, pt){
+  if(S.winner>=0) return;
+  S.winner=i; S.reason=reason;
+  if(S.aiTimer){ clearTimeout(S.aiTimer); S.aiTimer=null; }
+  if(reason==='hit'){
+    S.phase='ko'; S.koT0=performance.now(); S.koPt=pt;
+    spawnSplash(pt.x,pt.y);
+    sfxHit();
+    caption(`最后一击！<b>${fighters[i].ch.name}</b>的${fighters[i].ch.weapon}正中要害，<b>${fighters[1-i].ch.name}</b>血槽已尽！`);
+  }else{
+    S.phase='fallout'; S.koT0=performance.now();
+    const L=fighters[1-i];
+    L.fall={t0:performance.now(), x:L.bodyPart.position.x, y:L.bodyPart.position.y,
+            ang:L.comp.angle, va:rand(-3,3)};
+    Composite.remove(engine.world, L.comp);
+    sfxFall();
+    caption(`哎呀——<b>${L.ch.name}</b>足下一空，跌落桌沿！`);
+  }
+}
+
+/* 兵刃击中身体：扣血 + 击退，血尽方败 */
+const HIT_COOLDOWN = 900;      // ms of invulnerability after taking a hit
+const HIT_WORDS=['铛——','咚——','嘭——','铿——'];
+function damage(ai, vi, pt){
+  const now=performance.now();
+  const A=fighters[ai], V=fighters[vi];
+  if(now - V.lastHit < HIT_COOLDOWN) return;      // no HP drain from lingering contact
+  V.lastHit = now;
+  const d = A.ch.dmg;
+  V.hp = Math.max(0, V.hp - d);
+  // knock the victim away so weapons don't stay glued to the body
+  let kx=V.bodyPart.position.x-A.bodyPart.position.x,
+      ky=V.bodyPart.position.y-A.bodyPart.position.y;
+  const kl=Math.hypot(kx,ky)||1; kx/=kl; ky/=kl;
+  const kb=A.ch.kb/Math.sqrt(V.ch.massMul);
+  Body.setVelocity(V.comp,{x:V.comp.velocity.x*0.2+kx*kb, y:V.comp.velocity.y*0.2+ky*kb});
+  Body.setAngularVelocity(V.comp, rand(-0.2,0.2));
+  spawnSplash(pt.x,pt.y); sfxHit(); updateHpUI();
+  if(V.hp<=0){
+    winBy(ai,'hit',pt);
+  }else{
+    caption(`${HIT_WORDS[(S.blowNo+ai)%HIT_WORDS.length]}<b>${A.ch.name}</b>的${A.ch.weapon}击中<b>${V.ch.name}</b>！<b style="color:var(--verm)">－${d}</b>（余${V.hp}）`);
+    // give the knockback time to play out before the turn ends
+    if(S.phase==='resolve') S.resolveT0 = Math.max(S.resolveT0, now - 200);
+  }
+}
+
+Events.on(engine,'collisionStart',ev=>{
+  if(S.winner>=0) return;
+  const hits=[];
+  for(const pair of ev.pairs){
+    const la=pair.bodyA.label||'', lb=pair.bodyB.label||'';
+    for(const [w,b] of [[la,lb],[lb,la]]){
+      const mw=/^f(\d)-weapon$/.exec(w), mb=/^f(\d)-body$/.exec(b);
+      if(mw && mb && mw[1]!==mb[1]){
+        const pt = pair.collision && pair.collision.supports && pair.collision.supports[0]
+                 ? pair.collision.supports[0]
+                 : fighters[+mb[1]].bodyPart.position;
+        hits.push({att:+mw[1], vic:+mb[1], pt});
+      }
+    }
+  }
+  if(!hits.length) return;
+  // resolve the blowing player's strike first on simultaneous contact
+  hits.sort((a,b)=>(a.att===S.turn?-1:0)-(b.att===S.turn?-1:0));
+  const seen=new Set();
+  for(const h of hits){
+    const key=h.att+'-'+h.vic;
+    if(seen.has(key)) continue; seen.add(key);
+    if(S.winner<0) damage(h.att, h.vic, {x:h.pt.x, y:h.pt.y});
+  }
+});
+
+function checkTableEdge(){
+  if(S.winner>=0) return;
+  for(const f of fighters){
+    const p=f.comp.position;
+    if(p.x<TABLE.x-2||p.x>TABLE.x+TABLE.w+2||p.y<TABLE.y-2||p.y>TABLE.y+TABLE.h+2){
+      winBy(1-f.i,'ringout',null); return;
+    }
+  }
+}
+
+function settleCheck(now){
+  const t=now-S.resolveT0;
+  const calm = fighters.every(f=> f.fall ||
+      (Math.hypot(f.comp.velocity.x,f.comp.velocity.y)<0.08 && Math.abs(f.comp.angularVelocity)<0.02));
+  if((t>650 && calm) || t>6000){
+    fighters.forEach(f=>{ if(!f.fall){ Body.setVelocity(f.comp,{x:0,y:0}); Body.setAngularVelocity(f.comp,0);} });
+    S.turn=1-S.turn; beginTurn(false);
+  }
+}
+
+function showGameOver(){
+  S.phase='over';
+  const wF=fighters[S.winner], lF=fighters[1-S.winner];
+  el('goKicker').textContent=`第${cnNum(S.round)}回 · 终`;
+  el('goTitle').textContent=`${wF.ch.name} 得胜`;
+  el('goReason').innerHTML = S.reason==='hit'
+    ? `${wF.ch.weapon}连番重击，${lF.ch.name}血槽耗尽，应声而倒。<br><span style="opacity:.65;font-size:13px">HP depleted! ${wF.ch.en} wins.</span>`
+    : `${lF.ch.name}被一阵怪风掀下书桌，摔了个四脚朝天。<br><span style="opacity:.65;font-size:13px">Ring out! ${wF.ch.en} wins.</span>`;
+  showScreen('scrOver');
+  caption(`欲知后事如何，且听下回分解。—— <b>${wF.ch.name}</b>得胜`);
+  hint('再战一局？');
+}
+//JS-MID2
+/* =========================================================
+   EFFECTS — wind gusts & ink splashes
+   ========================================================= */
+function spawnGust(x,y,ang,power){
+  const n=8+Math.round(power*8);
+  for(let k=0;k<n;k++){
+    gusts.push({x:x+rand(-14,14),y:y+rand(-14,14),
+      vx:Math.cos(ang+rand(-.5,.5))*rand(1.5,4.5)*(0.5+power),
+      vy:Math.sin(ang+rand(-.5,.5))*rand(1.5,4.5)*(0.5+power),
+      r:rand(4,11), rot:rand(0,TAU), vr:rand(-.25,.25), life:1});
+  }
+}
+function spawnSplash(x,y){
+  for(let k=0;k<16;k++){
+    const a=rand(0,TAU), sp=rand(0.8,4.5);
+    splashes.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,r:rand(1.5,4.5),life:1});
+  }
+}
+function stepFx(){
+  for(let i=gusts.length-1;i>=0;i--){ const g=gusts[i];
+    g.x+=g.vx; g.y+=g.vy; g.vx*=.94; g.vy*=.94; g.rot+=g.vr; g.life-=.028;
+    if(g.life<=0) gusts.splice(i,1); }
+  for(let i=splashes.length-1;i>=0;i--){ const s=splashes[i];
+    s.x+=s.vx; s.y+=s.vy; s.vx*=.9; s.vy*=.9; s.life-=.03;
+    if(s.life<=0) splashes.splice(i,1); }
+}
+
+/* =========================================================
+   RENDER
+   ========================================================= */
+function drawDoll(f, now){
+  const p=f.bodyPart.position, a=f.comp.angle;
+  const flutter=(S.phase==='aim'||S.phase==='charge') ? Math.sin(now/300+f.i*3)*0.012 : 0;
+  // shadow pass
+  ctx.save(); ctx.translate(p.x+4,p.y+6); ctx.rotate(a+flutter);
+  SHADOW=true; f.ch.draw(ctx); SHADOW=false; ctx.restore();
+  // seal ring under active fighter
+  if(S.turn===f.i && (S.phase==='aim'||S.phase==='charge') && S.winner<0){
+    ctx.save(); ctx.strokeStyle=f.seal; ctx.globalAlpha=.55; ctx.lineWidth=2.5;
+    ctx.setLineDash([7,6]); ctx.lineDashOffset=-now/40;
+    ctx.beginPath(); ctx.arc(p.x,p.y,f.ch.bodyR+11,0,TAU); ctx.stroke(); ctx.restore();
+  }
+  // paper pass
+  ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(a+flutter);
+  f.ch.draw(ctx);
+  ctx.restore();
+  drawHpBar(f, now);
+}
+
+function drawHpBar(f, now){
+  if(S.winner>=0 && S.phase==='over') return;
+  const p=f.bodyPart.position, w=46, h=6.5;
+  const x=p.x-w/2, y=p.y-f.ch.bodyR-26;
+  const ratio=f.hp/f.ch.hp;
+  const flash=now-f.lastHit<300;               // brief flash when struck
+  ctx.save();
+  ctx.fillStyle='rgba(239,227,194,.9)'; ctx.fillRect(x-1.5,y-1.5,w+3,h+3);
+  ctx.fillStyle='rgba(47,36,24,.22)'; ctx.fillRect(x,y,w,h);
+  ctx.fillStyle=flash?'#e8d27a':(ratio>.4?f.seal:VERM);
+  ctx.fillRect(x,y,w*ratio,h);
+  // hp notches (one tick per damage-able point)
+  ctx.strokeStyle='rgba(47,36,24,.45)'; ctx.lineWidth=1;
+  ctx.beginPath();
+  for(let k=1;k<f.ch.hp;k++){ const tx=x+w*k/f.ch.hp; ctx.moveTo(tx,y); ctx.lineTo(tx,y+h); }
+  ctx.stroke();
+  ctx.strokeStyle=INK; ctx.lineWidth=1.6;
+  ctx.strokeRect(x,y,w,h);
+  ctx.restore();
+}
+
+function drawFalling(f, now){
+  const t=clamp((now-f.fall.t0)/750,0,1);
+  const k=1-t, e=t*t;
+  ctx.save(); ctx.globalAlpha=k;
+  ctx.translate(f.fall.x, f.fall.y+e*46);
+  ctx.rotate(f.fall.ang + f.fall.va*t);
+  ctx.scale(lerp(1,.35,e), lerp(1,.35,e));
+  SHADOW=false; f.ch.draw(ctx);
+  ctx.restore();
+}
+
+function drawAim(now){
+  if(S.winner>=0) return;
+  if(S.phase!=='aim' && S.phase!=='charge') return;
+  if(isAI(S.turn)) return;
+  const f=cur(), p=f.bodyPart.position;
+  const ang=Math.atan2(S.aim.y-p.y, S.aim.x-p.x);
+  const base=f.ch.bodyR+16;
+  const len=base+52+(S.phase==='charge'?S.chargePower*46:Math.sin(now/260)*6+6);
+  const x2=p.x+Math.cos(ang)*len, y2=p.y+Math.sin(ang)*len;
+  ctx.save();
+  ctx.strokeStyle=f.seal; ctx.fillStyle=f.seal; ctx.lineWidth=3; ctx.lineCap='round';
+  ctx.setLineDash([9,7]); ctx.lineDashOffset=-now/30;
+  ctx.beginPath();
+  ctx.moveTo(p.x+Math.cos(ang)*base, p.y+Math.sin(ang)*base);
+  ctx.lineTo(x2,y2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.moveTo(x2+Math.cos(ang)*13, y2+Math.sin(ang)*13);
+  ctx.lineTo(x2+Math.cos(ang+2.5)*10, y2+Math.sin(ang+2.5)*10);
+  ctx.lineTo(x2+Math.cos(ang-2.5)*10, y2+Math.sin(ang-2.5)*10);
+  ctx.closePath(); ctx.fill();
+  if(S.phase==='charge'){ // brush-stroke power gauge
+    ctx.globalAlpha=.9;
+    ctx.fillStyle='rgba(47,36,24,.25)';
+    ctx.fillRect(p.x-30,p.y+f.ch.bodyR+18,60,7);
+    ctx.fillStyle=f.seal;
+    ctx.fillRect(p.x-30,p.y+f.ch.bodyR+18,60*S.chargePower,7);
+    ctx.strokeStyle=INK; ctx.lineWidth=1.4;
+    ctx.strokeRect(p.x-30,p.y+f.ch.bodyR+18,60,7);
+  }
+  ctx.restore();
+}
+
+function drawFx(){
+  for(const g of gusts){
+    ctx.save(); ctx.translate(g.x,g.y); ctx.rotate(g.rot);
+    ctx.globalAlpha=g.life*.55;
+    ctx.strokeStyle='#5a4a34'; ctx.lineWidth=1.8; ctx.lineCap='round';
+    ctx.beginPath(); ctx.arc(0,0,g.r,0,4.6); ctx.stroke();
+    ctx.restore();
+  }
+  ctx.fillStyle=INK;
+  for(const s of splashes){
+    ctx.globalAlpha=s.life*.85;
+    ctx.beginPath(); ctx.arc(s.x,s.y,s.r*s.life,0,TAU); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+
+function drawKO(now){
+  if(S.phase!=='ko'||!S.koPt) return;
+  const t=(now-S.koT0)/700;
+  ctx.save(); ctx.translate(S.koPt.x,S.koPt.y);
+  // ink starburst
+  ctx.strokeStyle=INK; ctx.lineWidth=3; ctx.lineCap='round';
+  ctx.globalAlpha=clamp(1-t,0,1);
+  for(let i=0;i<9;i++){ const a=i/9*TAU+.3;
+    ctx.beginPath(); ctx.moveTo(Math.cos(a)*10,Math.sin(a)*10);
+    ctx.lineTo(Math.cos(a)*(22+t*26),Math.sin(a)*(22+t*26)); ctx.stroke(); }
+  ctx.rotate(-.12);
+  ctx.font='900 46px "Kaiti SC","KaiTi",serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.lineWidth=6; ctx.strokeStyle=PAPER; ctx.strokeText('喝！',0,-6);
+  ctx.fillStyle=VERM; ctx.fillText('喝！',0,-6);
+  ctx.restore(); ctx.globalAlpha=1;
+}
+
+function drawMeter(c2, w, h){
+  c2.clearRect(0,0,w,h);
+  if(!mic.ready){
+    c2.fillStyle='rgba(47,36,24,.4)';
+    c2.font='11px sans-serif'; c2.textAlign='center'; c2.textBaseline='middle';
+    c2.fillText('无麦克风 · no mic',w/2,h/2);
+    return;
+  }
+  const lv=clamp(mic.level/0.5,0,1), th=clamp(mic.thresh/0.5,0,1);
+  const g=c2.createLinearGradient(0,0,w,0);
+  g.addColorStop(0,'#7fa06a'); g.addColorStop(.55,GOLD); g.addColorStop(1,VERM);
+  c2.fillStyle=g; c2.fillRect(2,2,(w-4)*lv,h-4);
+  c2.strokeStyle=VERM; c2.lineWidth=2;
+  c2.beginPath(); c2.moveTo(2+(w-4)*th,1); c2.lineTo(2+(w-4)*th,h-1); c2.stroke();
+}
+
+function render(now){
+  ctx.clearRect(0,0,W,H);
+  ctx.drawImage(bg,0,0);
+  const alive=fighters.filter(f=>f&&!f.fall);
+  // sort so the lower-y doll draws on top (slight depth feel)
+  alive.sort((a,b)=>a.bodyPart.position.y-b.bodyPart.position.y);
+  for(const f of alive) drawDoll(f,now);
+  for(const f of fighters) if(f&&f.fall) drawFalling(f,now);
+  drawFx(); drawAim(now); drawKO(now);
+  drawMeter(mctx,mcv.width,mcv.height);
+  if(S.screen==='mic') drawMeter(tctx,tcv.width,tcv.height);
+}
+
+/* =========================================================
+   AUDIO — mic blow detection + tiny SFX
+   ========================================================= */
+const mic={ ctx:null, analyser:null, data:null, ready:false,
+            level:0, thresh:0.10, cap:null, calibrating:false };
+async function initMic(){
+  try{
+    el('micStatus').textContent='正在请求麦克风……';
+    const stream=await navigator.mediaDevices.getUserMedia({
+      audio:{ echoCancellation:false, noiseSuppression:false, autoGainControl:false }});
+    mic.ctx=mic.ctx||new (window.AudioContext||window.webkitAudioContext)();
+    if(mic.ctx.state==='suspended') await mic.ctx.resume();
+    const src=mic.ctx.createMediaStreamSource(stream);
+    mic.analyser=mic.ctx.createAnalyser();
+    mic.analyser.fftSize=1024; mic.analyser.smoothingTimeConstant=0.4;
+    src.connect(mic.analyser);
+    mic.data=new Uint8Array(mic.analyser.fftSize);
+    mic.ready=true;
+    // ambient calibration
+    mic.calibrating=true; let amb=0; const t0=performance.now();
+    el('micStatus').textContent='正在聆听环境音，请保持安静……';
+    const calib=()=>{ pollMicRaw(); amb=Math.max(amb,mic.level);
+      if(performance.now()-t0<1300) requestAnimationFrame(calib);
+      else{ mic.thresh=clamp(amb*2.6+0.05,0.07,0.24); mic.calibrating=false;
+        el('micStatus').innerHTML='麦克风已就绪！<b style="color:var(--verm)">试着吹一口气</b>，看红线是否被冲过。';
+        el('btnFight').style.display='inline-block';
+        el('btnMicOn').style.display='none';
+      }};
+    requestAnimationFrame(calib);
+  }catch(err){
+    mic.ready=false;
+    el('micStatus').textContent='麦克风不可用——将改用空格 / 拖拽蓄力。';
+    el('btnFight').style.display='inline-block';
+    el('btnMicOn').style.display='none';
+  }
+}
+function pollMicRaw(){
+  if(!mic.ready) return;
+  mic.analyser.getByteTimeDomainData(mic.data);
+  let sum=0;
+  for(let i=0;i<mic.data.length;i++){ const v=(mic.data[i]-128)/128; sum+=v*v; }
+  const rms=Math.sqrt(sum/mic.data.length);
+  mic.level=Math.max(rms, mic.level*0.88);
+}
+function pollMicTrigger(now){
+  pollMicRaw();
+  if(!mic.ready||mic.calibrating) return;
+  const armed = S.phase==='aim' && !isAI(S.turn) && S.winner<0 &&
+                (now-S.aimT0)>700 && S.screen==='game';
+  if(!armed){ mic.cap=null; return; }
+  if(!mic.cap && mic.level>mic.thresh) mic.cap={t0:now, peak:mic.level};
+  if(mic.cap){
+    mic.cap.peak=Math.max(mic.cap.peak,mic.level);
+    if(now-mic.cap.t0>230){
+      const over=mic.cap.peak-mic.thresh;
+      const power=clamp(0.3+over*2.8,0.3,1);
+      mic.cap=null;
+      const p=cur().bodyPart.position;
+      blow(Math.atan2(S.aim.y-p.y,S.aim.x-p.x), power);
+    }
+  }
+}
+/* tiny synthesized sfx */
+function sfxCtx(){ mic.ctx=mic.ctx||new (window.AudioContext||window.webkitAudioContext)(); 
+  if(mic.ctx.state==='suspended') mic.ctx.resume(); return mic.ctx; }
+function noiseBuf(ac,dur){
+  const b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate), d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  return b;
+}
+function sfxWhoosh(power){
+  try{ const ac=sfxCtx(), t=ac.currentTime;
+    const src=ac.createBufferSource(); src.buffer=noiseBuf(ac,0.5);
+    const bp=ac.createBiquadFilter(); bp.type='bandpass'; bp.Q.value=1.2;
+    bp.frequency.setValueAtTime(300,t);
+    bp.frequency.exponentialRampToValueAtTime(1400+power*1200,t+0.28);
+    const g=ac.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.16+power*0.2,t+0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.45);
+    src.connect(bp).connect(g).connect(ac.destination); src.start(t); src.stop(t+0.5);
+  }catch(e){}
+}
+function sfxHit(){
+  try{ const ac=sfxCtx(), t=ac.currentTime;
+    const o=ac.createOscillator(); o.type='square';
+    o.frequency.setValueAtTime(660,t); o.frequency.exponentialRampToValueAtTime(140,t+0.12);
+    const g=ac.createGain(); g.gain.setValueAtTime(0.22,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.16);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t+0.18);
+    const s=ac.createBufferSource(); s.buffer=noiseBuf(ac,0.12);
+    const g2=ac.createGain(); g2.gain.setValueAtTime(0.14,t);
+    g2.gain.exponentialRampToValueAtTime(0.0001,t+0.12);
+    s.connect(g2).connect(ac.destination); s.start(t);
+  }catch(e){}
+}
+function sfxFall(){
+  try{ const ac=sfxCtx(), t=ac.currentTime;
+    const o=ac.createOscillator(); o.type='triangle';
+    o.frequency.setValueAtTime(500,t); o.frequency.exponentialRampToValueAtTime(90,t+0.5);
+    const g=ac.createGain(); g.gain.setValueAtTime(0.18,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.55);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t+0.6);
+  }catch(e){}
+}
+//JS-MID3
+/* =========================================================
+   INPUT — pointer aiming / drag-charge, spacebar fallback
+   ========================================================= */
+function canvasPos(e){
+  const r=cv.getBoundingClientRect();
+  return { x:(e.clientX-r.left)*(W/r.width), y:(e.clientY-r.top)*(H/r.height) };
+}
+const wrap=document.getElementById('canvasWrap');
+wrap.addEventListener('pointermove',e=>{
+  if(S.screen!=='game') return;
+  if((S.phase==='aim'||S.phase==='charge') && !isAI(S.turn)) S.aim=canvasPos(e);
+});
+wrap.addEventListener('pointerdown',e=>{
+  if(S.screen!=='game'||S.winner>=0) return;
+  if(S.phase==='aim' && !isAI(S.turn)){
+    S.aim=canvasPos(e);
+    startCharge('pointer');
+    wrap.setPointerCapture&&wrap.setPointerCapture(e.pointerId);
+  }
+});
+wrap.addEventListener('pointerup',e=>{
+  if(S.phase==='charge' && S.chargeSrc==='pointer'){
+    S.aim=canvasPos(e); releaseCharge();
+  }
+});
+wrap.addEventListener('pointercancel',()=>{
+  if(S.phase==='charge' && S.chargeSrc==='pointer') releaseCharge();
+});
+document.addEventListener('keydown',e=>{
+  if(e.code!=='Space'||e.repeat) return;
+  if(S.screen!=='game') return;
+  e.preventDefault();
+  if(S.phase==='aim' && !isAI(S.turn)) startCharge('space');
+});
+document.addEventListener('keyup',e=>{
+  if(e.code!=='Space') return;
+  if(S.phase==='charge' && S.chargeSrc==='space') releaseCharge();
+});
+function startCharge(src){
+  S.phase='charge'; S.chargeSrc=src; S.chargeT0=performance.now(); S.chargePower=0;
+  hint('蓄力中……松开吹出！');
+}
+function releaseCharge(){
+  const f=cur(), p=f.bodyPart.position;
+  const ang=Math.atan2(S.aim.y-p.y,S.aim.x-p.x);
+  blow(ang, Math.max(S.chargePower,0.18));
+}
+function stepCharge(now){
+  if(S.phase!=='charge') return;
+  const t=(now-S.chargeT0)/1300 % 2;          // triangle wave: ramp up, ramp down
+  S.chargePower = t<1 ? t : 2-t;
+}
+
+/* =========================================================
+   SCREENS / UI WIRING
+   ========================================================= */
+const overlay=el('overlay');
+function showScreen(id){
+  overlay.classList.add('show');
+  document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('show',s.id===id));
+  S.screen = id==='scrMenu'?'menu': id==='scrSelect'?'select': id==='scrMic'?'mic': id==='scrOver'?'over':'game';
+}
+function hideOverlay(){ overlay.classList.remove('show'); S.screen='game'; }
+
+/* character select cards */
+let picking=0;
+function buildCards(){
+  const grid=el('cardGrid'); grid.innerHTML='';
+  for(const id in ROSTER){
+    const ch=ROSTER[id];
+    const card=document.createElement('div'); card.className='card'; card.tabIndex=0;
+    const pc=document.createElement('canvas'); pc.width=120; pc.height=140;
+    card.appendChild(pc);
+    card.insertAdjacentHTML('beforeend',
+      `<div class="cn">${ch.name}</div><div class="en">${ch.en}</div>`+
+      `<div class="wp">${ch.weapon} · 伤${ch.dmg}${ch.kb>=9?' · 击退猛':''}</div>`);
+    const c2=pc.getContext('2d');
+    c2.fillStyle=PAPER; c2.fillRect(0,0,120,140);
+    c2.save(); c2.translate(60,86); c2.rotate(-Math.PI/2); c2.scale(1.15,1.15);
+    SHADOW=true; c2.save(); c2.translate(3,4); ch.draw(c2); c2.restore(); SHADOW=false;
+    ch.draw(c2); c2.restore();
+    const choose=()=>{
+      S.picks[picking]=id;
+      if(S.mode==='ai' && picking===0){
+        const others=Object.keys(ROSTER).filter(k=>k!==id);
+        S.picks[1]=others[Math.floor(Math.random()*others.length)];
+        showScreen('scrMic');
+      }else if(picking===0){
+        picking=1; el('selTitle').textContent='青方 · 请选将';
+      }else{
+        showScreen('scrMic');
+      }
+    };
+    card.addEventListener('click',choose);
+    card.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' ') { e.preventDefault(); choose(); }});
+    grid.appendChild(card);
+  }
+}
+function gotoSelect(mode){
+  S.mode=mode; picking=0; S.picks=[null,null];
+  el('selTitle').textContent = mode==='ai' ? '选你的战将 · Choose your fighter' : '红方 · 请选将';
+  buildCards(); showScreen('scrSelect');
+}
+el('btnVsAI').addEventListener('click',()=>gotoSelect('ai'));
+el('btnVs2P').addEventListener('click',()=>gotoSelect('2p'));
+el('btnMicOn').addEventListener('click',initMic);
+el('btnMicSkip').addEventListener('click',()=>{ sfxCtx(); startMatch(); });
+el('btnFight').addEventListener('click',()=>startMatch());
+el('btnAgain').addEventListener('click',()=>startMatch());
+el('btnReselect').addEventListener('click',()=>gotoSelect(S.mode));
+el('btnMenu').addEventListener('click',()=>{
+  if(S.aiTimer){clearTimeout(S.aiTimer);S.aiTimer=null;}
+  showScreen('scrMenu');
+  caption('却说灵山脚下有一方书桌，纸人列阵，只待仙风一口，便见分晓……');
+  hint('选择对局方式');
+});
+
+/* =========================================================
+   MAIN LOOP
+   ========================================================= */
+let lastT=performance.now();
+function loop(now){
+  const dt=Math.min(now-lastT,33); lastT=now;
+  pollMicTrigger(now);
+  stepCharge(now);
+  if(S.screen==='game' && fighters[0] && fighters[1]){
+    if(S.phase!=='over') Engine.update(engine, dt);
+    if(S.phase==='resolve'){ checkTableEdge(); settleCheck(now); }
+    if(S.phase==='ko' && now-S.koT0>850) showGameOver();
+    if(S.phase==='fallout' && now-S.koT0>950) showGameOver();
+  }
+  stepFx();
+  if(fighters[0]&&fighters[1]) render(now);
+  else { ctx.clearRect(0,0,W,H); ctx.drawImage(bg,0,0); drawMeter(mctx,mcv.width,mcv.height);
+         if(S.screen==='mic') drawMeter(tctx,tcv.width,tcv.height); }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+//JS-END
+</script>
+</body>
+</html>
